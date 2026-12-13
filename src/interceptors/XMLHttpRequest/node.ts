@@ -4,7 +4,10 @@ import { Interceptor } from '#/src/interceptor'
 import { forwardHttpEvents } from '#/src/interceptors/http/forward-events'
 import { NodeHttpRequestSource } from '#/src/interceptors/http/source'
 import { patchesRegistry } from '#/src/utils/patches-registry'
-import { FetchRequest } from '#/src/utils/fetch-utils'
+import {
+  FetchRequest,
+  restoreDroppedRequestHeaders,
+} from '#/src/utils/fetch-utils'
 import { HttpRequestEventMap } from '#/src/events/http'
 import { createLogger } from '#/src/utils/logger'
 
@@ -92,7 +95,7 @@ export class XMLHttpRequestInterceptor extends Interceptor<HttpRequestEventMap> 
       return request
     }
 
-    return new FetchRequest(request.url, {
+    const transformedRequest = new FetchRequest(request.url, {
       ...request,
       method: request.method,
       headers: request.headers,
@@ -100,5 +103,8 @@ export class XMLHttpRequestInterceptor extends Interceptor<HttpRequestEventMap> 
       body: request.body,
       signal: request.signal,
     })
+    restoreDroppedRequestHeaders(request.headers, transformedRequest)
+
+    return transformedRequest
   }
 }

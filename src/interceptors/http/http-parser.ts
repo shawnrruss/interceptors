@@ -1,6 +1,10 @@
 import { Readable } from 'node:stream'
 import { invariant } from 'outvariant'
-import { FetchRequest, FetchResponse } from '../../utils/fetch-utils'
+import {
+  FetchRequest,
+  FetchResponse,
+  restoreDroppedRequestHeaders,
+} from '../../utils/fetch-utils'
 import { HttpParser } from './http-parser/index'
 
 interface HttpRequestParserOptions {
@@ -85,6 +89,7 @@ export class HttpRequestParser extends HttpParser<1> {
           body: Readable.toWeb(this.#requestBodyStream) as any,
           signal: abortController.signal,
         })
+        restoreDroppedRequestHeaders(headers, request)
         options.onRequest(request, abortController)
       },
       onBody: (chunk) => {

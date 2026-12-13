@@ -7,7 +7,11 @@ import { XMLHttpRequestInterceptor } from './interceptors/XMLHttpRequest/node'
 import { FetchInterceptor } from './interceptors/fetch/node'
 import { handleRequest } from './utils/handle-request'
 import { RequestController } from './request-controller'
-import { FetchRequest, FetchResponse } from './utils/fetch-utils'
+import {
+  FetchRequest,
+  FetchResponse,
+  restoreDroppedRequestHeaders,
+} from './utils/fetch-utils'
 import { isResponseError } from './utils/response-utils'
 import { createLogger } from './utils/logger'
 
@@ -177,12 +181,14 @@ export class RemoteHttpResolver extends Interceptor<HttpRequestEventMap> {
 
       logger.verbose('parsed intercepted request %o', requestJson)
 
+      const headers = new Headers(requestJson.headers)
       const request = new FetchRequest(requestJson.url, {
         method: requestJson.method,
-        headers: new Headers(requestJson.headers),
+        headers,
         credentials: requestJson.credentials,
         body: requestJson.body,
       })
+      restoreDroppedRequestHeaders(headers, request)
 
       const controller = new RequestController(request, {
         passthrough: () => {

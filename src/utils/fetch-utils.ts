@@ -9,6 +9,62 @@ interface FetchRequestInit extends Omit<RequestInit, 'mode'> {
   duplex?: 'half' | 'full'
 }
 
+/**
+ * Restore headers stripped by browser-like `Request` constructors
+ * (e.g. `Cookie`, `Content-Length`, `Host` in Happy DOM) onto a
+ * server-side request reconstructed from the wire.
+ * No-op when `Request` kept all headers (standard Node.js / Undici).
+ */
+export function restoreDroppedRequestHeaders(
+  sourceHeaders: Headers,
+  target: Request
+): void {
+  let hasDropped = false
+
+  for (const [name] of sourceHeaders) {
+    if (!target.headers.has(name)) {
+      hasDropped = true
+      break
+    }
+  }
+
+  if (!hasDropped) {
+    return
+  }
+
+  const headers = new Headers(sourceHeaders)
+
+  for (const [name, value] of target.headers) {
+    if (!headers.has(name)) {
+      headers.append(name, value)
+    }
+  }
+
+  setRequestHeaders(target, headers)
+}
+
+function setRequestHeaders(target: Request, headers: Headers): void {
+  Object.defineProperty(target, 'headers', {
+    value: headers,
+    enumerable: true,
+    configurable: true,
+    writable: false,
+  })
+
+  const originalClone = target.clone
+
+  Object.defineProperty(target, 'clone', {
+    value: function clone(this: Request): Request {
+      const clonedRequest = originalClone.call(this)
+      setRequestHeaders(clonedRequest, new Headers(this.headers))
+      return clonedRequest
+    },
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  })
+}
+
 export class FetchRequest extends Request {
   static #resolveProperty<T extends keyof FetchRequestInit & keyof Request>(
     input: RequestInfo | URL,
